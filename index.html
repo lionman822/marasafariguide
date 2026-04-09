@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>马塞马拉野生动物观察指南 v4.2 | 交互式数据报告</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: Safari Earth (Khaki background, Olive text, Sunset Orange accents, Sandstone borders) -->
+    <!-- Application Structure Plan: [This SPA uses a dashboard-style, linear narrative structure with a fixed side-navigation (or top on mobile) for easy jumping. It moves from "Macro" (General Stats & Migration Trends) to "Micro" (Specific Species Explorer & Rules). This structure was chosen because wildlife observation requires first understanding the environment/timing, then knowing what to look for, and finally how to behave. Interactive charts simplify complex migration timelines, while a filterable grid makes the species database explorable without overwhelming the user with a massive text wall.] -->
+    <!-- Visualization & Content Choices: [1. Report Info: Spotting Probabilities -> Goal: Compare -> Viz: Bar Chart (Chart.js) -> Interaction: Hover tooltips -> Justification: Quickly shows users what they are likely to see vs. rare sights. 2. Report Info: Great Migration Timeline -> Goal: Change over time -> Viz: Line/Area Chart (Chart.js) -> Interaction: Hover for monthly data -> Justification: Maps the complex movement of millions of animals into an easy-to-read temporal graphic. 3. Report Info: Species Details -> Goal: Organize/Inform -> Viz: Interactive Filterable CSS Grid -> Interaction: Category filters & detail toggles -> Justification: Transforms static catalog text into an engaging, user-driven exploration tool. NO SVG/Mermaid used.] -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #fcfbf8; /* Very light warm gray/khaki */
+            color: #3f4e2f; /* Olive green */
+        }
+        
+        /* Strict Chart Container Styling as Requested */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 450px;
+        }
+        
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 280px;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f0ead6; }
+        ::-webkit-scrollbar-thumb { background: #b8860b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #8b6508; }
+
+        .nav-active {
+            background-color: #e6b325; /* Sunset yellow/orange */
+            color: #ffffff;
+            font-weight: bold;
+        }
+
+        .species-card {
+            transition: all 0.3s ease;
+        }
+        .species-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        .tab-btn.active {
+            border-bottom: 2px solid #d97706;
+            color: #d97706;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row min-h-screen">
+
+    <!-- Navigation Sidebar -->
+    <nav class="w-full md:w-64 bg-[#efeadd] border-b md:border-b-0 md:border-r border-[#d5cdb5] sticky top-0 md:h-screen overflow-y-auto z-50">
+        <div class="p-6">
+            <h1 class="text-2xl font-bold text-[#5c4033] mb-2">马塞马拉<br><span class="text-xl text-[#d97706]">观察指南 v4.2</span></h1>
+            <p class="text-xs text-[#6b7280] mb-6">基于最新野外生态观察报告整理</p>
+            <ul class="space-y-2 flex flex-row md:flex-col overflow-x-auto md:overflow-hidden pb-2 md:pb-0 hide-scroll">
+                <li><a href="#intro" class="nav-link block px-4 py-2 rounded-md hover:bg-[#dfd7bf] transition-colors nav-active">📍 导言与总览</a></li>
+                <li><a href="#author" class="nav-link block px-4 py-2 rounded-md hover:bg-[#dfd7bf] transition-colors">👤 关于作者：星巴</a></li>
+                <li><a href="#migration" class="nav-link block px-4 py-2 rounded-md hover:bg-[#dfd7bf] transition-colors">📈 动物大迁徙</a></li>
+                <li><a href="#stats" class="nav-link block px-4 py-2 rounded-md hover:bg-[#dfd7bf] transition-colors">📊 发现概率数据</a></li>
+                <li><a href="#species" class="nav-link block px-4 py-2 rounded-md hover:bg-[#dfd7bf] transition-colors">🦁 核心物种图鉴</a></li>
+                <li><a href="#rules" class="nav-link block px-4 py-2 rounded-md hover:bg-[#dfd7bf] transition-colors">⚠️ 游猎行为准则</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-6 md:p-12 overflow-y-auto scroll-smooth">
+        
+        <!-- Header / Intro -->
+        <section id="intro" class="mb-16 pt-4">
+            <div class="max-w-4xl">
+                <div class="inline-block px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm font-semibold mb-4">交互式分析报告</div>
+                <h2 class="text-4xl md:text-5xl font-bold text-[#4a3b32] mb-6">探索非洲之珠：马塞马拉</h2>
+                <p class="text-lg leading-relaxed text-gray-700 mb-4">
+                    欢迎阅览《马塞马拉野生动物观察指南 4.2版》交互式报告。本应用将枯燥的生态考察数据转化为直观的探索体验。马塞马拉国家保护区（Masai Mara National Reserve）不仅是“非洲五霸”的家园，更是地球上最壮观的野生动物大迁徙的舞台。
+                </p>
+                <p class="text-lg leading-relaxed text-gray-700">
+                    本报告旨在帮助生态学者、摄影师及高端旅行者深度理解这片生态系统的动态运作。您将在这里通过动态图表解析迁徙规律，通过数据洞察动物出没概率，并检索核心物种的习性特征。
+                </p>
+            </div>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8 max-w-4xl">
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-[#e5e7eb] text-center">
+                    <div class="text-3xl mb-1">🌍</div>
+                    <div class="font-bold text-xl text-[#5c4033]">1,510</div>
+                    <div class="text-xs text-gray-500">保护区面积 (km²)</div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-[#e5e7eb] text-center">
+                    <div class="text-3xl mb-1">🦓</div>
+                    <div class="font-bold text-xl text-[#5c4033]">200万+</div>
+                    <div class="text-xs text-gray-500">年迁徙动物数量</div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-[#e5e7eb] text-center">
+                    <div class="text-3xl mb-1">🦅</div>
+                    <div class="font-bold text-xl text-[#5c4033]">450+</div>
+                    <div class="text-xs text-gray-500">记录鸟类种数</div>
+                </div>
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-[#e5e7eb] text-center">
+                    <div class="text-3xl mb-1">🦁</div>
+                    <div class="font-bold text-xl text-[#5c4033]">95</div>
+                    <div class="text-xs text-gray-500">哺乳动物种数</div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="border-[#d5cdb5] mb-16">
+
+        <!-- Section: Author -->
+        <section id="author" class="mb-20 scroll-mt-10">
+            <div class="max-w-4xl bg-[#f8f5ee] p-8 rounded-2xl border border-[#d5cdb5] shadow-sm relative overflow-hidden">
+                <!-- Decorative Maasai Blanket Stripe -->
+                <div class="absolute top-0 left-0 w-full h-3 flex">
+                    <div class="w-1/4 h-full bg-[#cc0000]"></div>
+                    <div class="w-1/4 h-full bg-[#1a1a1a]"></div>
+                    <div class="w-1/4 h-full bg-[#cc0000]"></div>
+                    <div class="w-1/4 h-full bg-[#1a1a1a]"></div>
+                </div>
+                
+                <h3 class="text-3xl font-bold text-[#4a3b32] mb-6 mt-2 flex items-center"><span class="text-2xl mr-2">👤</span> 关于作者：星巴 (Simba)</h3>
+                
+                <div class="flex flex-col md:flex-row gap-8 items-center md:items-start">
+                    <!-- Avatar / Look Description -->
+                    <div class="w-full md:w-1/3 flex flex-col items-center text-center">
+                        <div class="w-32 h-32 bg-[#4a5d23] rounded-full flex items-center justify-center border-4 border-[#cc0000] shadow-md mb-4 relative" title="绿色户外装与红披风">
+                            <span class="text-6xl">🤠</span>
+                            <div class="absolute -bottom-2 -right-2 bg-[#cc0000] w-10 h-10 rounded-full flex items-center justify-center border-2 border-[#f8f5ee] text-xl shadow-sm">🧣</div>
+                        </div>
+                        <h4 class="font-bold text-xl text-gray-800">星巴 <span class="text-sm text-gray-500 font-normal">Qiang Zhuo</span></h4>
+                        <p class="text-sm font-semibold text-[#4a5d23] mt-1">野生动物保护探险家</p>
+                        <p class="text-xs font-bold text-[#d97706] mt-1">马拉野保学院 创始人</p>
+                        <div class="mt-4 text-xs text-[#3f4e2f] bg-[#e8efdf] px-4 py-2 rounded-lg border border-[#c3d0b2]">
+                            <strong>经典漫画形象：</strong><br>
+                            华人面孔，戴Safari牛仔帽<br>
+                            穿绿色户外装，披红色马赛族披风
+                        </div>
+                    </div>
+                    
+                    <!-- Bio Content -->
+                    <div class="w-full md:w-2/3 space-y-4 text-gray-700 leading-relaxed">
+                        <p>
+                            Jambo！我是<strong>星巴</strong>，常驻肯尼亚马塞马拉。
+                        </p>
+                        <p>
+                            作为一名野生动物保护探险家，数十年来，我选择远离都市，深入荒野，与狮子等野生动物为伴。我的专业领域主要集中在<strong>野生动物行为学（Wildlife Behavior）</strong>以及复杂的<strong>人与野生动物互动（Human-Wildlife Interactions）</strong>研究。
+                        </p>
+                        <div class="bg-white p-5 rounded-lg border-l-4 border-[#d97706] shadow-sm mt-4">
+                            <h5 class="font-bold text-[#b45309] mb-2 flex items-center"><span class="mr-2">🌍</span> 我的终极使命 (My Mission)</h5>
+                            <p class="text-sm text-gray-800">
+                                激发全球华人社群对非洲野生动物保护的关注与参与。我致力于在非洲乃至全球范围内，保护和拓展更多的野生动物栖息地，让这些美丽的生灵得以世代繁衍。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="border-[#d5cdb5] mb-16">
+
+        <!-- Section 1: The Great Migration -->
+        <section id="migration" class="mb-20 scroll-mt-10">
+            <div class="max-w-4xl">
+                <h3 class="text-3xl font-bold text-[#4a3b32] mb-4 flex items-center"><span class="text-2xl mr-2">📈</span> 时空动态：大迁徙与马拉河之渡</h3>
+                <p class="text-gray-700 mb-8">
+                    大迁徙是一个覆盖塞伦盖蒂-马拉生态系统的全年循环。作为保护区内的核心现象，以下图表直观展示了角马大军在一年中不同月份于**马塞马拉境内**的聚集程度，同时叠加了发生极为震撼的“马拉河之渡（天国之渡）”的概率评估。
+                </p>
+                
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-[#e5e7eb]">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-bold text-lg text-gray-800">马塞马拉角马聚集度与渡河概率</h4>
+                        <div class="text-sm text-gray-500">周期：1月 - 12月</div>
+                    </div>
+                    <!-- Chart Container -->
+                    <div class="chart-container">
+                        <canvas id="migrationChart"></canvas>
+                    </div>
+                    <div class="mt-4 p-4 bg-amber-50 rounded-lg text-sm text-amber-900 border border-amber-200">
+                        <strong>星巴的野外洞察：</strong> 柱状图的高亮区域（7月-10月）表明角马主力部队已进入肯尼亚境内。红线峰值（7月下旬至8月）则是观察角马克服恐惧、跨越鳄鱼潜伏的马拉河的最佳时机。11月后，随着短雨季到来，角马群将逐步南撤回坦桑尼亚。
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="border-[#d5cdb5] mb-16">
+
+        <!-- Section 2: Spotting Statistics -->
+        <section id="stats" class="mb-20 scroll-mt-10">
+            <div class="max-w-4xl">
+                <h3 class="text-3xl font-bold text-[#4a3b32] mb-4 flex items-center"><span class="text-2xl mr-2">📊</span> 数据透视：物种发现概率</h3>
+                <p class="text-gray-700 mb-8">
+                    野生动物观察充满了不确定性。本部分基于历史向导记录和观测数据，将主要动物的发现概率进行了量化。通过柱状图，您可以直观对比不同动物的稀有程度。这有助于建立合理的观测预期，了解哪些动物需要特定的运气或专业的向导追踪。
+                </p>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-[#e5e7eb]">
+                     <h4 class="font-bold text-lg text-gray-800 mb-4">典型3天游猎行程中的物种发现概率 (%)</h4>
+                     <!-- Chart Container -->
+                     <div class="chart-container">
+                         <canvas id="probabilityChart"></canvas>
+                     </div>
+                     <div class="mt-6 flex flex-wrap gap-2 justify-center" id="chart-controls">
+                         <button class="px-4 py-1 text-sm bg-gray-200 hover:bg-gray-300 rounded-full transition" onclick="updateBarChart('all')">全视界</button>
+                         <button class="px-4 py-1 text-sm bg-amber-200 hover:bg-amber-300 text-amber-800 rounded-full transition" onclick="updateBarChart('big5')">仅看非洲五霸</button>
+                         <button class="px-4 py-1 text-sm bg-blue-200 hover:bg-blue-300 text-blue-800 rounded-full transition" onclick="updateBarChart('cats')">猫科动物</button>
+                     </div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="border-[#d5cdb5] mb-16">
+
+        <!-- Section 3: Species Explorer -->
+        <section id="species" class="mb-20 scroll-mt-10">
+            <div class="max-w-6xl">
+                <h3 class="text-3xl font-bold text-[#4a3b32] mb-4 flex items-center"><span class="text-2xl mr-2">🦁</span> 互动图鉴：核心物种数据库</h3>
+                <p class="text-gray-700 mb-8">
+                    本区域提供了一个可交互的物种知识库。有别于传统的静态文本，《指南4.2版》将其转化为动态卡片系统。点击各类别的过滤按钮，即可快速检索您感兴趣的动物类型；点击特定动物卡片，即可展开详细的生态学特征、行为习惯及摄影建议。
+                </p>
+
+                <!-- Filters -->
+                <div class="flex space-x-2 md:space-x-4 border-b border-gray-300 mb-6 overflow-x-auto">
+                    <button class="tab-btn active pb-2 px-2 whitespace-nowrap" data-filter="all">全部物种</button>
+                    <button class="tab-btn pb-2 px-2 whitespace-nowrap" data-filter="predator">掠食者 (Predators)</button>
+                    <button class="tab-btn pb-2 px-2 whitespace-nowrap" data-filter="herbivore">食草动物 (Herbivores)</button>
+                    <button class="tab-btn pb-2 px-2 whitespace-nowrap" data-filter="big5">非洲五霸 (Big 5)</button>
+                </div>
+
+                <!-- Interactive Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="species-grid">
+                    <!-- Cards will be populated by JavaScript -->
+                </div>
+                
+                <!-- Detail View Panel (Hidden by default) -->
+                <div id="species-detail" class="hidden mt-8 bg-white p-6 md:p-8 rounded-xl border-2 border-[#d97706] shadow-lg relative transition-all duration-300">
+                    <button onclick="closeDetail()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-full w-8 h-8 flex items-center justify-center font-bold transition">✕</button>
+                    <div id="detail-content"></div>
+                </div>
+            </div>
+        </section>
+
+        <hr class="border-[#d5cdb5] mb-16">
+
+        <!-- Section 4: Rules and Guidelines -->
+        <section id="rules" class="mb-20 scroll-mt-10">
+            <div class="max-w-4xl">
+                <h3 class="text-3xl font-bold text-[#4a3b32] mb-4 flex items-center"><span class="text-2xl mr-2">⚠️</span> 守则与规范：生态旅游准则</h3>
+                <p class="text-gray-700 mb-8">
+                    马塞马拉不仅是人类的游乐场，更是动物赖以生存的家园。报告最后部分强调了游猎活动必须遵守的强制性规范。通过简单的折叠面板设计，保证信息详实的同时不占用过多屏幕空间。每位访客都有责任将对自然环境的干扰降至最低。
+                </p>
+
+                <div class="space-y-4">
+                    <!-- Accordion Item 1 -->
+                    <div class="border border-[#d5cdb5] rounded-lg bg-white overflow-hidden">
+                        <button class="w-full px-6 py-4 text-left font-bold text-gray-800 hover:bg-gray-50 flex justify-between items-center" onclick="toggleAccordion('acc1')">
+                            <span>🚗 越野车驾驶与距离管控</span>
+                            <span id="icon-acc1" class="text-xl">+</span>
+                        </button>
+                        <div id="acc1" class="hidden px-6 py-4 text-gray-600 bg-gray-50 border-t border-[#d5cdb5]">
+                            <ul class="list-disc pl-5 space-y-2">
+                                <li>严禁驶离保护区规定的车道（Off-road driving），避免破坏植被和动物巢穴。</li>
+                                <li>与动物保持至少25米的法定距离，尤其是带幼崽的动物或正在进食的猛兽。</li>
+                                <li>观赏猎豹等对干扰敏感的动物时，必须熄火，保持安静。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Accordion Item 2 -->
+                    <div class="border border-[#d5cdb5] rounded-lg bg-white overflow-hidden">
+                        <button class="w-full px-6 py-4 text-left font-bold text-gray-800 hover:bg-gray-50 flex justify-between items-center" onclick="toggleAccordion('acc2')">
+                            <span>🤫 行为与噪音管制</span>
+                            <span id="icon-acc2" class="text-xl">+</span>
+                        </button>
+                        <div id="acc2" class="hidden px-6 py-4 text-gray-600 bg-gray-50 border-t border-[#d5cdb5]">
+                            <ul class="list-disc pl-5 space-y-2">
+                                <li>严禁在保护区内大声喧哗、播放音乐。</li>
+                                <li>严禁通过吹口哨、拍打车厢或投掷物品来吸引动物注意。</li>
+                                <li>除指定的野餐点或营地外，严禁游客下车步行。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Accordion Item 3 -->
+                    <div class="border border-[#d5cdb5] rounded-lg bg-white overflow-hidden">
+                        <button class="w-full px-6 py-4 text-left font-bold text-gray-800 hover:bg-gray-50 flex justify-between items-center" onclick="toggleAccordion('acc3')">
+                            <span>🚫 保护生态禁令</span>
+                            <span id="icon-acc3" class="text-xl">+</span>
+                        </button>
+                        <div id="acc3" class="hidden px-6 py-4 text-gray-600 bg-gray-50 border-t border-[#d5cdb5]">
+                            <ul class="list-disc pl-5 space-y-2">
+                                <li>绝对禁止向野生动物投喂任何人类食物。</li>
+                                <li>不要带走保护区内的任何自然物品（骨头、羽毛、石头、植物）。</li>
+                                <li>所有垃圾（包括果皮和纸巾）必须带回营地处理，保护区内无垃圾桶。</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="mt-20 pt-10 pb-8 border-t border-[#d5cdb5] bg-[#efeadd] -mx-6 md:-mx-12 px-6 md:px-12 text-[#4a3b32]">
+            <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
+                <div class="text-center md:text-left">
+                    <div class="inline-block px-3 py-1 bg-[#d97706] text-white rounded text-xs font-bold mb-3 tracking-wider">发布机构</div>
+                    <h5 class="font-bold text-xl mb-1 text-[#5c4033]">马拉野保学院 (Mara Conservation Academy)</h5>
+                    <p class="text-sm text-gray-700 font-semibold mb-3">创始人：星巴 (Simba)</p>
+                    <p class="text-xs text-gray-500">基于《马塞马拉野生动物观察指南 v4.2》生成 | 交互式生态报告</p>
+                </div>
+                
+                <div class="bg-white px-6 py-5 rounded-xl shadow-md border border-[#d5cdb5] text-center md:text-left min-w-[280px]">
+                    <h6 class="font-bold text-[#4a5d23] mb-4 text-sm flex items-center justify-center md:justify-start">
+                        <span class="mr-2">🌍</span> 关注我们，获取第一手野保资讯
+                    </h6>
+                    <div class="flex flex-col space-y-3 text-sm">
+                        <div class="flex items-center justify-center md:justify-start gap-3 p-2 bg-[#fdfaf3] rounded border border-gray-100 hover:bg-[#f3ead3] transition">
+                            <span class="bg-[#ff2442] text-white text-xs px-2 py-1 rounded font-bold">小红书</span>
+                            <span class="font-bold text-gray-800">星巴野保日记</span>
+                        </div>
+                        <div class="flex items-center justify-center md:justify-start gap-3 p-2 bg-[#fdfaf3] rounded border border-gray-100 hover:bg-[#f3ead3] transition">
+                            <span class="bg-[#07c160] text-white text-xs px-2 py-1 rounded font-bold">视频号</span>
+                            <span class="font-bold text-gray-800">星巴野保探险家</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // ==========================================
+        // Data Configuration
+        // ==========================================
+        
+        // 1. Migration Data (Mixed Chart: Bar + Line)
+        const migrationData = {
+            labels: ['1月', '2月(产仔)', '3月', '4月(长雨季)', '5月', '6月', '7月(先头部队)', '8月(渡河高峰)', '9月(主力驻留)', '10月', '11月(南撤)', '12月'],
+            datasets: [
+                {
+                    type: 'bar',
+                    label: '马塞马拉境内角马聚集度 (%)',
+                    data: [5, 5, 5, 10, 15, 35, 85, 100, 95, 75, 25, 10],
+                    backgroundColor: function(context) {
+                        const value = context.dataset.data[context.dataIndex];
+                        return value > 50 ? 'rgba(217, 119, 6, 0.8)' : 'rgba(156, 163, 175, 0.4)'; 
+                    },
+                    borderRadius: 4,
+                    order: 2
+                },
+                {
+                    type: 'line',
+                    label: '发生"马拉河之渡"概率 (%)',
+                    data: [0, 0, 0, 0, 0, 5, 75, 95, 45, 10, 0, 0],
+                    borderColor: '#dc2626',
+                    backgroundColor: '#dc2626',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: '#dc2626',
+                    pointRadius: 4,
+                    order: 1
+                }
+            ]
+        };
+
+        // 2. Spotting Probability Data (Bar Chart)
+        const baseProbData = [
+            { name: '大象 (Elephant)', prob: 98, type: 'big5', category: 'herbivore' },
+            { name: '长颈鹿 (Giraffe)', prob: 95, type: 'other', category: 'herbivore' },
+            { name: '狮子 (Lion)', prob: 85, type: 'big5', category: 'predator' },
+            { name: '猎豹 (Cheetah)', prob: 65, type: 'other', category: 'predator' },
+            { name: '黑犀牛 (Rhino)', prob: 12, type: 'big5', category: 'herbivore' },
+            { name: '花豹 (Leopard)', prob: 35, type: 'big5', category: 'predator' },
+            { name: '水牛 (Buffalo)', prob: 90, type: 'big5', category: 'herbivore' },
+            { name: '鳄鱼 (Crocodile)', prob: 75, type: 'other', category: 'predator' }
+        ];
+
+        // 3. Species Database (Cards) - 扩充了深度行为习性
+        const speciesDB = [
+            { 
+                id: 'lion', 
+                name: '非洲狮', 
+                icon: '🦁', 
+                types: ['predator', 'big5'], 
+                desc: '马塞马拉的绝对王者。通常以家族（狮群）为单位活动，白天多在树荫或高草丛中休息。', 
+                behavior: '狮群是典型的母系社会结构，母狮负责狩猎和共同抚育幼崽，而雄狮则负责巡视领地、抵御外敌。它们是高度群居的猫科动物，依靠出色的团队包抄战术捕猎。为了在炎热的草原上保存体力，狮子每天的睡眠和休息时间可长达18至20小时。夜间，雄狮雄浑的吼声能传到8公里外。',
+                tips: '早上6点-8点或傍晚是观察它们活跃、互动或捕猎的最佳时段。白天多留意巴豆树下或巨大岩石（Kopjes）的阴影处。' 
+            },
+            { 
+                id: 'elephant', 
+                name: '非洲象', 
+                icon: '🐘', 
+                types: ['herbivore', 'big5'], 
+                desc: '体型巨大的陆地哺乳动物，每天需要消耗上百公斤的植物和大量饮水。', 
+                behavior: '象群由经验最丰富的年长母象（女族长）带领，记忆力惊人，能记住多年前的水源位置和迁徙路线。它们是草原的"生态工程师"，通过推倒树木为其他食草动物创造开阔草地。大象之间会使用人类听不到的次声波进行几公里外的远距离交流。它们极具共情力，甚至会对着同伴的遗骨默哀。',
+                tips: '千万不要阻断象群（尤其是母象和幼象）的行进路线。如果大象扇动大耳朵、扬起象鼻并面对车辆，这是明确的警告信号，必须立刻缓慢后退。' 
+            },
+            { 
+                id: 'leopard', 
+                name: '花豹', 
+                icon: '🐆', 
+                types: ['predator', 'big5'], 
+                desc: '独居的隐秘猎手。毛皮上的斑点为它们在斑驳的树影下提供了完美的伪装。', 
+                behavior: '花豹力量惊人，能够用牙齿叼着比自己体重还重的猎物（如成年羚羊），垂直攀爬到十几米高的树枝上，以此防止狮子和鬣狗的抢夺。它们具有极强的领地意识，生性孤僻且极其谨慎，捕猎时如同幽灵般悄无声息地接近猎物，最后进行致命的伏击。',
+                tips: '马塞马拉最难寻找的"五霸"。务必携带高倍望远镜，仔细搜寻河岸边的腊肠树（Sausage tree）或无花果树的粗壮水平树枝。' 
+            },
+            { 
+                id: 'rhino', 
+                name: '黑犀牛', 
+                icon: '🦏', 
+                types: ['herbivore', 'big5'], 
+                desc: '极度濒危的独居巨兽。马塞马拉仅存极少量野生种群，受到严格保护。', 
+                behavior: '与吃低矮草皮的白犀牛不同，黑犀牛拥有上嘴唇呈钩状的特征，专门用来扯食灌木的树叶和嫩枝。它们的视力极差，但听觉和嗅觉异常敏锐。当感觉到威胁时，黑犀牛会毫不犹豫地发起冲锋，其冲刺速度可达每小时50公里以上。除了交配期和母子相伴，它们绝大多数时间都在孤独地游荡。',
+                tips: '发现概率极低。如果您有幸遇到，请保持引擎关闭和绝对安静。切勿在社交媒体上分享带有GPS定位信息的照片，以保护它们免受盗猎者的威胁。' 
+            },
+            { 
+                id: 'buffalo', 
+                name: '非洲水牛', 
+                icon: '🐃', 
+                types: ['herbivore', 'big5'], 
+                desc: '体格极其强壮的群居食草动物，依靠数量优势和锋利的牛角在草原上生存。', 
+                behavior: '水牛群具有极强的凝聚力，遇到狮群攻击时，它们不仅不会四散奔逃，反而会结成防御阵型，甚至主动集体冲锋驱赶狮子，保护弱小。它们高度依赖水源，每天必须饮水，因此常在马拉河及其支流附近活动。在泥坑中打滚是它们降温和去除体表寄生虫的重要日常。',
+                tips: '要特别警惕那些被赶出牛群、落单的老年雄性水牛（被称为"Dagga boys"）。它们脾气暴躁，缺乏耐性，对车辆和人类极具攻击性。' 
+            },
+            { 
+                id: 'cheetah', 
+                name: '猎豹', 
+                icon: '🐆', 
+                types: ['predator'], 
+                desc: '陆地上冲刺速度最快的动物，体型修长，背部线条流畅，脸上带有独特的黑色"泪痕"。', 
+                behavior: '不同于依靠夜视和伏击的狮豹，猎豹主要在白天利用出色的视力捕猎。为了极致的速度，它们的爪子无法像其他猫科动物那样完全缩回（像跑鞋的钉子一样提供抓地力）。猎豹的极速冲刺极其消耗体能，每次冲刺后由于体温飙升，它们必须休息长达半小时，这也导致它们的猎物经常被其他掠食者抢走。',
+                tips: '猎豹常会跳上白蚁丘、倒伏的树干，甚至静止的越野车引擎盖，以此获取更好的视野来搜寻远处的羚羊。' 
+            },
+            { 
+                id: 'wildebeest', 
+                name: '角马', 
+                icon: '🐂', 
+                types: ['herbivore'], 
+                desc: '大迁徙的绝对主力。牛头、马面、羊须，是马塞马拉数量最多的食草动物。', 
+                behavior: '角马展现了惊人的"群体智慧"。在迁徙途中，如果遇到障碍或捕食者，它们依靠密集的阵型和混乱的奔跑来降低个体被捕杀的几率。更神奇的是，母角马会在极短的两到三周内集中产仔（通常在每年2月左右的塞伦盖蒂），这是一种"饱食效应"策略——通过一次性产出大量幼崽，使掠食者应接不暇，从而提高整体幼崽的存活率。',
+                tips: '七月至十月间，耐心在马拉河边等候。当领头的角马克服本能的恐惧跃入水中时，将会引发壮观的、如多米诺骨牌般的集体渡河潮。' 
+            },
+            { 
+                id: 'hippo', 
+                name: '河马', 
+                icon: '🦛', 
+                types: ['herbivore'], 
+                desc: '体型庞大的半水生哺乳动物，是造成非洲人类伤亡最多的野生动物。', 
+                behavior: '河马的皮肤极易失水和晒伤，因此白天它们几乎全部泡在水中，通过分泌一种红色的粘液（"血汗"）来防晒和抗菌。夜幕降临后，它们会沿着固定的路线（河马径）上岸，一晚上能走数公里去吃掉大量青草。雄性河马领地意识极强，它们张开150度的大嘴不是打哈欠，而是展示致命的獠牙以进行威胁。',
+                tips: '在马拉河沿岸可以轻松观察到它们。永远、永远不要挡在河马和水源之间，在陆地上面对冲刺的河马，人类没有任何胜算。' 
+            }
+        ];
+
+        // ==========================================
+        // Initialization & Logic
+        // ==========================================
+        
+        let probChartInstance = null;
+
+        window.onload = function() {
+            initMigrationChart();
+            initProbabilityChart();
+            renderSpeciesGrid('all');
+            setupScrollSpy();
+        };
+
+        // --- Chart 1: Migration Line Chart ---
+        function initMigrationChart() {
+            const ctx = document.getElementById('migrationChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar', // Base type is bar to support mixed charts easily
+                data: migrationData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // CRITICAL for correct container filling
+                    plugins: {
+                        legend: { 
+                            position: 'top', 
+                            labels: { font: { family: "'Noto Sans SC', sans-serif" } } 
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            max: 100, 
+                            title: { display: true, text: '活跃度 / 概率 (%)' }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Chart 2: Probability Bar Chart ---
+        function initProbabilityChart() {
+            const ctx = document.getElementById('probabilityChart').getContext('2d');
+            
+            // Helper to extract data
+            const getLabels = (data) => data.map(d => d.name);
+            const getValues = (data) => data.map(d => d.prob);
+            
+            const initialData = [...baseProbData].sort((a, b) => b.prob - a.prob);
+
+            probChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: getLabels(initialData),
+                    datasets: [{
+                        label: '发现概率 (%)',
+                        data: getValues(initialData),
+                        backgroundColor: '#6b8e23', // OliveDrab
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // CRITICAL
+                    indexAxis: 'y', // Horizontal bar chart for better label reading
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return '概率: ' + context.parsed.x + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { beginAtZero: true, max: 100 }
+                    }
+                }
+            });
+        }
+
+        // --- Logic: Update Probability Chart ---
+        window.updateBarChart = function(filter) {
+            let filteredData = baseProbData;
+            if (filter === 'big5') {
+                filteredData = baseProbData.filter(d => d.type === 'big5');
+            } else if (filter === 'cats') {
+                // simple hack check for cats in this demo
+                filteredData = baseProbData.filter(d => d.name.includes('狮') || d.name.includes('豹'));
+            }
+            
+            filteredData.sort((a, b) => b.prob - a.prob);
+
+            probChartInstance.data.labels = filteredData.map(d => d.name);
+            probChartInstance.data.datasets[0].data = filteredData.map(d => d.prob);
+            probChartInstance.data.datasets[0].backgroundColor = filter === 'big5' ? '#d97706' : (filter === 'cats' ? '#2563eb' : '#6b8e23');
+            probChartInstance.update();
+        };
+
+        // --- Logic: Species Grid Rendering & Filtering ---
+        const gridContainer = document.getElementById('species-grid');
+        const detailPanel = document.getElementById('species-detail');
+        const detailContent = document.getElementById('detail-content');
+        const tabBtns = document.querySelectorAll('.tab-btn');
+
+        function renderSpeciesGrid(filter) {
+            gridContainer.innerHTML = '';
+            
+            const filteredSpecies = filter === 'all' 
+                ? speciesDB 
+                : speciesDB.filter(s => s.types.includes(filter));
+
+            filteredSpecies.forEach(species => {
+                const card = document.createElement('div');
+                card.className = 'species-card bg-white p-6 rounded-lg border border-[#e5e7eb] cursor-pointer flex flex-col items-center text-center';
+                card.onclick = () => showDetail(species);
+                
+                card.innerHTML = `
+                    <div class="text-5xl mb-3">${species.icon}</div>
+                    <h5 class="text-lg font-bold text-gray-800">${species.name}</h5>
+                    <div class="mt-2 text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded-full border border-amber-200">
+                        ${species.types.includes('big5') ? '★ 非洲五霸' : '野生动物'}
+                    </div>
+                `;
+                gridContainer.appendChild(card);
+            });
+        }
+
+        // Show Details (UI 升级)
+        window.showDetail = function(species) {
+            detailContent.innerHTML = `
+                <div class="flex items-center mb-5 pb-5 border-b border-[#e5e7eb]">
+                    <div class="text-6xl md:text-7xl mr-5">${species.icon}</div>
+                    <div>
+                        <h4 class="text-3xl font-bold text-[#4a3b32] mb-1">${species.name}</h4>
+                        <span class="inline-block px-2 py-1 bg-gray-100 text-xs font-bold text-gray-600 uppercase rounded tracking-wider">${species.types.join(' | ')}</span>
+                    </div>
+                </div>
+                <div class="space-y-5">
+                    <div>
+                        <h5 class="text-lg font-bold text-[#5c4033] mb-2 flex items-center"><span class="mr-2">🌿</span> 基础生态特征</h5>
+                        <p class="text-gray-700 leading-relaxed">${species.desc}</p>
+                    </div>
+                    <div>
+                        <h5 class="text-lg font-bold text-[#4a5d23] mb-2 flex items-center"><span class="mr-2">🐾</span> 深度行为习性</h5>
+                        <p class="text-gray-700 leading-relaxed bg-[#f8f5ee] p-4 rounded-lg border-l-4 border-[#4a5d23] text-sm md:text-base">${species.behavior}</p>
+                    </div>
+                    <div class="pt-2">
+                        <div class="bg-amber-50 p-4 rounded-lg border border-amber-200 shadow-sm flex items-start">
+                            <span class="text-2xl mr-3">💡</span>
+                            <div>
+                                <strong class="text-[#d97706] block mb-1">星巴的观察提示 (Simba's Tips)：</strong>
+                                <p class="text-amber-900 text-sm md:text-base">${species.tips}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            detailPanel.classList.remove('hidden');
+            // Scroll slightly to view panel and center it
+            setTimeout(() => {
+                detailPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 50);
+        };
+
+        window.closeDetail = function() {
+            detailPanel.classList.add('hidden');
+        };
+
+        // --- Logic: Accordion (Rules) ---
+        window.toggleAccordion = function(id) {
+            const content = document.getElementById(id);
+            const icon = document.getElementById('icon-' + id);
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.textContent = '-';
+            } else {
+                content.classList.add('hidden');
+                icon.textContent = '+';
+            }
+        };
+
+        // --- Logic: ScrollSpy for Navigation ---
+        function setupScrollSpy() {
+            const sections = document.querySelectorAll('section');
+            const navLinks = document.querySelectorAll('.nav-link');
+
+            window.addEventListener('scroll', () => {
+                let current = '';
+                // Adjust threshold slightly
+                const scrollPos = window.scrollY + 100;
+
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    const sectionHeight = section.clientHeight;
+                    if (scrollPos >= sectionTop && scrollPos < sectionTop + sectionHeight) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('nav-active');
+                    if (link.getAttribute('href').includes(current) && current !== '') {
+                        link.classList.add('nav-active');
+                    }
+                });
+            });
+        }
+    </script>
+</body>
+</html>
